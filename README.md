@@ -1,27 +1,58 @@
 # EscrowHealth
 
-EscrowHealth helps patients and caregivers make sense of medical bills and insurance decisions while protecting the original paperwork in their browser. It was built for #BuildHybridAI 2026.
+EscrowHealth helps patients and caregivers make sense of medical bills and insurance decisions while protecting the original paperwork in their browser. It was built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) (Web/Chrome).
+
+- **Live demo:** [escrowhealth.onrender.com](https://escrowhealth.onrender.com). No sign-in, free to use.
+- **Demo video:** [youtu.be/3T9fK0nBVWQ](https://youtu.be/3T9fK0nBVWQ) (2:44, English subtitles)
+- **License:** [Apache-2.0](LICENSE)
+
+## Why it matters
+
+People increasingly paste hospital bills, denial letters and policy wording into AI assistants to understand them. Those documents carry names, insurer IDs, Aadhaar, PAN, SSN, phone numbers, bank accounts and dates of care. EscrowHealth puts a privacy gateway, called Airlock, between the paperwork and the model. Detection and redaction run in the browser. The user sees the exact protected request and its hash before approving it. Only that approved request can reach the cloud. Every approval and outcome is recorded in a verifiable local receipt chain. Identifiers are restored on-device afterwards, so the user still gets a usable, personalised appeal draft.
 
 ## What runs today
 
-- **Bill Decoder** scans curated fictional cases locally. Review the protected copy alongside the original, inspect the canonical request and hash, and approve a sample analysis and draft appeal.
+- **Bill Decoder** scans curated fictional cases locally. Review the protected copy alongside the original, inspect the canonical request and hash, and approve an analysis and draft appeal.
 - **Safe Paste** detects and replaces recognized identifiers in text inside the browser. Review the result before copying it to another assistant, then restore recognized placeholders locally.
 - **Privacy Receipts** verifies the local SHA-256 chain for approvals, outcomes, and clipboard exports.
 - **Black Box** shows live and simulated route and latency telemetry in separate views and generates a suggested Remote Config policy.
 - **EscrowHealth Benchmark** evaluates 105 labeled fictional documents using a simulated recall pass.
 
-The default build uses simulated inference for the two curated cases. An opt-in hosted Judge Mode build can send three fixed excerpts from the India sample to Gemini 3.5 Flash-Lite after explicit approval and a recorded intent. Gemini returns issue identifiers. Airlock checks the response, then builds and restores the fictional appeal in the browser. Real-document intake is outside the current demo.
+All documents in the app are fictional. Real-document intake is outside the current demo.
+
+## How EscrowHealth uses Firebase AI Logic
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Firebase AI Logic SDK | [`src/firebase/liveJudgeAdapter.ts`](src/firebase/liveJudgeAdapter.ts) | Calls `getAI` and `getGenerativeModel` from `firebase/ai` with the Gemini Developer API backend and `gemini-3.5-flash-lite`. A JSON response schema limits output to known issue identifiers. Reads `response.inferenceSource` to record the route actually used. |
+| App Check | [`src/firebase/config.ts`](src/firebase/config.ts) | Initializes App Check with reCAPTCHA Enterprise and obtains a token before any generation request. |
+| Guarded dispatch | [`src/dispatch/dispatcher.ts`](src/dispatch/dispatcher.ts) | The only path to the model. Validates the prepared request, checks the approved hash and revision, appends an `INTENT` receipt, and loads the adapter on demand. |
+| Output firewall | [`src/airlock/firewall.ts`](src/airlock/firewall.ts) | Buffers and validates the model response, blocks unknown tokens and hostile markup, then restores protected details on-device. |
+| Hybrid routing model | [`src/firebase/aiAdapter.ts`](src/firebase/aiAdapter.ts), [`packages/black-box/`](packages/black-box/) | Models the four inference modes (`ONLY_ON_DEVICE`, `PREFER_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`), capability gating, and fallback reasons. Feeds content-free route telemetry to Black Box. |
+
+**Live vs. simulated.** In the hosted Judge Mode build, the India sample sends three fixed, protected excerpts to Gemini through Firebase AI Logic after explicit approval. Gemini returns issue identifiers, and Airlock checks them before building and restoring the appeal in the browser. The US sample, the on-device Gemini Nano route, and the default local build use labeled simulation. Each result and receipt is labeled **Live Firebase** or **Simulated**.
+
+## Try it as a judge
+
+1. Open the [live demo](https://escrowhealth.onrender.com) in desktop Chrome.
+2. In **Bill Decoder**, choose **India · Bill and denied claim** and select **Run local privacy scan**.
+3. Compare the protected copy with the original. Open **Request details** to see the exact payload and its hash.
+4. Select **Approve sample analysis**, then **Confirm approval**. Read the findings and download the draft appeal.
+5. Open **Privacy Receipts** and verify the linked `INTENT` and `OUTCOME` events.
+6. Use **Preview settings** to see how Offline mode and a paused cloud route change approval.
 
 ## Run locally
+
+Requires Node.js 24 and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the local dashboard](http://localhost:3000). Start with the Indian hospital bill or US emergency room bill. Run the local privacy scan, open **Request details** to see the exact payload, and approve the sample analysis. Visit **Privacy Receipts** to verify the intent and outcome. Use **Preview settings** to check how Offline and a paused cloud route affect approval.
+Open [the local dashboard](http://localhost:3000). Without Firebase settings the app runs fully in simulation mode, which needs no keys.
 
-For a hosted live Judge Mode build, follow the [deployment handoff](docs/DEPLOYMENT.md). The production build caches its application shell after an online visit so local review can continue on an offline reload.
+To use the live Firebase route locally, copy `.env.example` to `.env.local` and fill in your Firebase Web app settings and reCAPTCHA Enterprise site key. Set `VITE_ENABLE_LIVE_JUDGE=true`. Then add `localhost` to the reCAPTCHA key's allowed domains, or register an App Check debug token. Never commit `.env.local`. For hosting on Firebase Hosting, Render, or Vercel, follow the [deployment guide](docs/DEPLOYMENT.md). The production build caches its application shell after an online visit, so local review keeps working after an offline reload.
 
 ```sh
 npm run build
@@ -41,6 +72,10 @@ npm run bench:fast
 
 Read [the user stories and design system](docs/USER_STORIES_AND_UX.md) and [the repo rules](AGENTS.md) for design and privacy requirements.
 
+## Built during #BuildHybridAI 2026
+
+This project was created during the submission period. The first commit is dated 21 November 2026. Everything in this repository was built for the hackathon by the team, with help from AI coding assistants. Third-party code is limited to the open-source dependencies listed in `package.json`.
+
 ## License
 
-Apache License, Version 2.0.
+Licensed under the [Apache License, Version 2.0](LICENSE).
