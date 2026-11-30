@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EscrowHealth hybrid inference spike</title>
+</head>
+<body>
+  <main>
+    <h1>EscrowHealth hybrid inference spike</h1>
+    <p>Test the Firebase SDK with two built-in fictional fixtures. This harness records the route returned by the SDK.</p>
+    <section aria-labelledby="local-heading">
+      <h2 id="local-heading">On-device extraction</h2>
+      <p>Check desktop Chrome readiness, then initialize and run two local-only calls. Chrome may offer to download its model.</p>
+      <div class="actions">
+        <button type="button" id="probe">Check model availability</button>
+        <button type="button" id="local">Initialize and test locally</button>
+      </div>
+      <output id="local-status" role="status">Local inference awaiting a run.</output>
+    </section>
+    <section aria-labelledby="cloud-heading">
+      <h2 id="cloud-heading">Protected bill reasoning</h2>
+      <p id="cloud-config" role="status"></p>
+      <label for="mode">Requested route</label>
+      <select id="mode">
+        <option value="ONLY_IN_CLOUD">Only in cloud</option>
+        <option value="PREFER_ON_DEVICE">Prefer on device</option>
+        <option value="PREFER_IN_CLOUD">Prefer in cloud</option>
+      </select>
+      <div class="actions">
+        <button type="button" id="init-preferred">Initialize the preferred local model</button>
+        <button type="button" id="prepare">Prepare exact request</button>
+      </div>
+      <output id="cloud-status" role="status">Cloud inference awaiting a run.</output>
+    </section>
+    <section aria-labelledby="receipts-heading">
+      <h2 id="receipts-heading">Local evidence</h2>
+      <p>Receipts contain hashes, requested/observed routes, and status.</p>
+      <button type="button" id="export">Download receipts</button>
+    </section>
+  </main>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <h2 id="preview-title">Approve the protected request</h2>
+    <p>Review the exact synthetic envelope below. Approval grants one SDK attempt after a local intent receipt.</p>
+    <pre id="request" tabindex="0"></pre>
+    <p>SHA-256 <code id="hash"></code></p>
+    <form method="dialog" class="actions">
+      <button type="submit" value="cancel" autofocus>Cancel</button>
+      <button type="submit" value="approve">Approve SDK attempt</button>
+    </form>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

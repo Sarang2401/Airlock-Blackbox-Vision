@@ -3,6 +3,7 @@
 EscrowHealth helps patients and caregivers make sense of medical bills and insurance decisions while protecting the original paperwork in their browser. It was built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) (Web/Chrome).
 
 - **Live demo:** [escrowhealth.onrender.com](https://escrowhealth.onrender.com). No sign-in, free to use.
+- **Hybrid inference spike (Gemini Nano on-device and cloud fallback):** [escrowhealth-hybrid-test.web.app](https://escrowhealth-hybrid-test.web.app/), source in [`spike/`](spike/)
 - **Demo video:** [youtu.be/3T9fK0nBVWQ](https://youtu.be/3T9fK0nBVWQ) (2:44, English subtitles)
 - **License:** [Apache-2.0](LICENSE)
 
@@ -28,9 +29,10 @@ All documents in the app are fictional. Real-document intake is outside the curr
 | App Check | [`src/firebase/config.ts`](src/firebase/config.ts) | Initializes App Check with reCAPTCHA Enterprise and obtains a token before any generation request. |
 | Guarded dispatch | [`src/dispatch/dispatcher.ts`](src/dispatch/dispatcher.ts) | The only path to the model. Validates the prepared request, checks the approved hash and revision, appends an `INTENT` receipt, and loads the adapter on demand. |
 | Output firewall | [`src/airlock/firewall.ts`](src/airlock/firewall.ts) | Buffers and validates the model response, blocks unknown tokens and hostile markup, then restores protected details on-device. |
-| Hybrid routing model | [`src/firebase/aiAdapter.ts`](src/firebase/aiAdapter.ts), [`packages/black-box/`](packages/black-box/) | Models the four inference modes (`ONLY_ON_DEVICE`, `PREFER_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`), capability gating, and fallback reasons. Feeds content-free route telemetry to Black Box. |
+| Hybrid inference (real) | [`spike/src/firebase/sdk.ts`](spike/src/firebase/sdk.ts) | Runs Gemini Nano on-device in Chrome with `InferenceMode.ONLY_ON_DEVICE` after `initializeDeviceModel`. Runs the protected bill fixture with `PREFER_ON_DEVICE`, `PREFER_IN_CLOUD` or `ONLY_IN_CLOUD`. Structured output is enforced on both routes (`responseConstraint` on-device, `responseJsonSchema` in the cloud). Every result records the `inferenceSource` the SDK returned. |
+| Hybrid routing model | [`src/firebase/aiAdapter.ts`](src/firebase/aiAdapter.ts), [`packages/black-box/`](packages/black-box/) | Mirrors the four inference modes, capability gating, and fallback reasons inside the dashboard walkthrough. Feeds content-free route telemetry to Black Box. |
 
-**Live vs. simulated.** In the hosted Judge Mode build, the India sample sends three fixed, protected excerpts to Gemini through Firebase AI Logic after explicit approval. Gemini returns issue identifiers, and Airlock checks them before building and restoring the appeal in the browser. The US sample, the on-device Gemini Nano route, and the default local build use labeled simulation. Each result and receipt is labeled **Live Firebase** or **Simulated**.
+**Live vs. simulated.** In the hosted Judge Mode build, the India sample sends three fixed, protected excerpts to Gemini through Firebase AI Logic after explicit approval. Gemini returns issue identifiers, and Airlock checks them before building and restoring the appeal in the browser. In the dashboard, the US sample, the on-device route, and the default local build use labeled simulation. Each result and receipt is labeled **Live Firebase** or **Simulated**. The real on-device Gemini Nano and fallback routes run in the [hybrid spike](spike/). Its [evidence log](spike/EVIDENCE.md) records `ON_DEVICE` results with zero network requests, `PREFER_ON_DEVICE` falling back to `IN_CLOUD` on Chrome without Nano, and `PREFER_IN_CLOUD` falling back to `ON_DEVICE` when the cloud endpoint was blocked.
 
 ## Try it as a judge
 
@@ -40,6 +42,12 @@ All documents in the app are fictional. Real-document intake is outside the curr
 4. Select **Approve sample analysis**, then **Confirm approval**. Read the findings and download the draft appeal.
 5. Open **Privacy Receipts** and verify the linked `INTENT` and `OUTCOME` events.
 6. Use **Preview settings** to see how Offline mode and a paused cloud route change approval.
+
+**Hybrid inference.** Open the [hybrid spike](https://escrowhealth-hybrid-test.web.app/) in desktop Chrome with on-device Gemini Nano available ([Chrome built-in AI requirements](https://developer.chrome.com/docs/ai/get-started)).
+
+1. Select **Check model availability**, then **Initialize and test locally**. Chrome may download the model first. The result should read `PASS · 2 validated SDK responses · ON_DEVICE`.
+2. Under **Protected bill reasoning**, choose **Prefer on device**, select **Initialize the preferred local model**, then **Prepare exact request** and **Approve SDK attempt**. The result shows the requested route and the route that actually ran, for example `PREFER_ON_DEVICE → ON_DEVICE`.
+3. Choose **Only in cloud** and repeat the request. The result shows `ONLY_IN_CLOUD → IN_CLOUD` after App Check succeeds. A browser without Nano shows `PREFER_ON_DEVICE → IN_CLOUD`.
 
 ## Run locally
 
@@ -52,7 +60,19 @@ npm run dev
 
 Open [the local dashboard](http://localhost:3000). Without Firebase settings the app runs fully in simulation mode, which needs no keys.
 
-To use the live Firebase route locally, copy `.env.example` to `.env.local` and fill in your Firebase Web app settings and reCAPTCHA Enterprise site key. Set `VITE_ENABLE_LIVE_JUDGE=true`. Then add `localhost` to the reCAPTCHA key's allowed domains, or register an App Check debug token. Never commit `.env.local`. For hosting on Firebase Hosting, Render, or Vercel, follow the [deployment guide](docs/DEPLOYMENT.md). The production build caches its application shell after an online visit, so local review keeps working after an offline reload.
+To use the live Firebase route locally, copy `.env.example` to `.env.local` and fill in the values below. Then add `localhost` to the reCAPTCHA key's allowed domains, or register an App Check debug token. Never commit `.env.local`.
+
+| Variable | Dashboard (root) | Spike (`spike/`) | Value |
+| --- | --- | --- | --- |
+| `VITE_FIREBASE_API_KEY` | ✓ | ✓ | `apiKey` from the Firebase Web app config |
+| `VITE_FIREBASE_PROJECT_ID` | ✓ | ✓ | `projectId` from the same config |
+| `VITE_FIREBASE_APP_ID` | ✓ | ✓ | `appId` from the same config |
+| `VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY` | ✓ | ✓ | Site key registered for the Web app in App Check |
+| `VITE_ENABLE_LIVE_JUDGE` | ✓ | | `true` to enable the live Judge Mode route |
+| `VITE_FIREBASE_CLOUD_MODEL` | | ✓ | `gemini-3.5-flash-lite` |
+| `VITE_P01_APPCHECK_DEBUG` | | ✓ | `true` only for a localhost App Check debug token |
+
+The on-device test in the spike needs no Firebase settings. To run the spike, see [`spike/README.md`](spike/README.md). For hosting on Firebase Hosting, Render, or Vercel, follow the [deployment guide](docs/DEPLOYMENT.md). The production build caches its application shell after an online visit, so local review keeps working after an offline reload.
 
 ```sh
 npm run build
